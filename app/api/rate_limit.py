@@ -9,16 +9,14 @@ import math
 import os
 import time
 
-from dotenv import load_dotenv
+from app import config as settings
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
-load_dotenv()
-
-RATE_LIMIT_ENABLED = os.getenv("RATE_LIMIT_ENABLED", "true").lower() == "true"
+RATE_LIMIT_ENABLED = not settings.IS_DEV and os.getenv("RATE_LIMIT_ENABLED", "true").lower() == "true"
 CHAT_LIMIT = os.getenv("RATE_LIMIT_CHAT", "10/minute;100/day")
 
 # memory:// keeps counters inside this process. Use e.g. "redis://host:6379"

@@ -1,6 +1,12 @@
 import pytest
 
 from app.api import chat_usage
+from app import config
+
+
+@pytest.fixture(autouse=True)
+def production_mode(monkeypatch):
+    monkeypatch.setattr(config, "IS_DEV", False)
 
 
 @pytest.fixture(autouse=True)

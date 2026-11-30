@@ -58,6 +58,17 @@ DATABASE_URL=postgresql+psycopg://vehicle_app:<same-password>@localhost:5432/veh
 ```
 
 `.env` is ignored by Git; `.env.example` is intentionally safe to commit.
+
+Set `AURION_MODE=dev` in `.env` for development without application caps on
+model calls per turn, session requests, or HTTP request rates. Usage is still
+recorded in the existing 24-hour window, and the UI displays “Unlimited calls”.
+`AURION_MODE=prod` (the default when unset) allows five model calls per turn
+and seven session requests per 24 hours, with the existing `RATE_LIMIT_ENABLED`,
+`RATE_LIMIT_CHAT`, and `RATE_LIMIT_STORAGE_URI` settings controlling HTTP limits.
+Only `dev` and `prod` are valid. Restart the backend (API or CLI) after changing
+the mode; refresh the UI to fetch the updated budget. Existing request timeouts,
+graph execution safeguards, and provider limits still apply. Mock mode is unchanged.
+
 Rotate any API keys that have previously appeared in a terminal, chat,
 screenshot, or commit.
 

@@ -14,8 +14,22 @@ const client = compile('../src/api/client.ts')
   .replaceAll("'./types'", JSON.stringify(types))
   .replaceAll("'./mock'", JSON.stringify(mock))
   .replaceAll('import.meta.env', '({})')
-const { sendMessage, getChatUsage } = await import(asModule(client))
+const { sendMessage, getChatUsage, validUsage, budgetExhausted } = await import(asModule(client))
 const frame = (event, payload) => `event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`
+
+test('unlimited usage parses and never exhausts the budget', async (t) => {
+  const usage = { calls: 42, limit: null, resets_at: Date.now() / 1000 + 86400 }
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify(usage)))
+  assert.deepEqual(await getChatUsage('session'), usage)
+  assert.equal(budgetExhausted(usage), false)
+  assert.equal(validUsage({ ...usage, limit: 7 }), true) // Dev usage survives a restart in prod.
+  assert.equal(budgetExhausted({ ...usage, limit: 7 }), true)
+  assert.equal(budgetExhausted({ ...usage, limit: 7, resets_at: 1 }), false)
+  for (const limit of [0, -1, 'unlimited', undefined]) {
+    assert.equal(validUsage({ ...usage, limit }), false)
+  }
+  assert.equal(validUsage({ ...usage, calls: -1 }), false)
+})
 
 test('reset keeps the session identity and requests fresh context', async (t) => {
   t.mock.method(globalThis, 'fetch', async (_url, options) => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getChatUsage, sendMessage, validUsage, USE_MOCK, type ChatUsage } from '../api/client'
+import { budgetExhausted, getChatUsage, sendMessage, validUsage, USE_MOCK, type ChatUsage } from '../api/client'
 import { ChatError } from '../api/types'
 import type { Conversation, Message, TraceRun } from '../lib/types'
 import { readStorage, titleFrom, uid, writeStorage } from '../lib/utils'
@@ -86,6 +86,7 @@ export function useChat() {
   const [pending, setPending] = useState<PendingRequest | null>(null)
   const [cooldown, setCooldown] = useState(0)
   const abortRef = useRef<AbortController | null>(null)
+  const checkingBudget = useRef(false)
 
   const refreshUsage = useCallback(async () => {
     if (USE_MOCK) {
@@ -97,6 +98,7 @@ export function useChat() {
     try {
       const currentUsage = await getChatUsage(sessionId)
       if (sessionRef.current === sessionId) setUsage(currentUsage)
+      return currentUsage
     } catch (error) {
       if (sessionRef.current === sessionId && error instanceof ChatError && error.kind === 'session-expired') {
         saveSession(null)
@@ -136,7 +138,17 @@ export function useChat() {
     async (rawText: string, previousRequestId?: string) => {
       const requestId = previousRequestId ?? uid()
       const text = rawText.trim()
-      if (!text || abortRef.current || cooldown > 0 || (!previousRequestId && usage.calls >= usage.limit && (!usage.resets_at || usage.resets_at * 1000 > Date.now()))) return
+      if (!text || abortRef.current || checkingBudget.current || cooldown > 0) return
+      if (!previousRequestId && budgetExhausted(usage)) {
+        checkingBudget.current = true
+        try {
+          const current = await refreshUsage()
+          if (budgetExhausted(current ?? usage)) return
+        } finally {
+          checkingBudget.current = false
+        }
+        if (abortRef.current) return
+      }
 
       const conv = active ?? newConversation(text)
       if (!active) setConversations([conv])
@@ -215,7 +227,7 @@ export function useChat() {
         if (e.kind === 'ip-rate-limit') setCooldown(e.retryAfter ?? IP_COOLDOWN_SECONDS)
         if (e.kind === 'session-limit' && e.retryAfter) {
           const resetsAt = Date.now() / 1000 + e.retryAfter
-          setUsage(current => ({ ...current, calls: current.limit, resets_at: resetsAt }))
+          setUsage(current => ({ ...current, limit: current.limit ?? 7, calls: Math.max(current.calls, current.limit ?? 7), resets_at: resetsAt }))
         }
         if (e.kind === 'session-expired') {
           saveSession(null)

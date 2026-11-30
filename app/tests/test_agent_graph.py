@@ -124,6 +124,18 @@ def test_fifth_call_can_finish_but_sixth_is_blocked(graph_factory, finish):
     assert len(model._inputs) == 5
 
 
+@pytest.mark.parametrize("async_run", [False, True])
+def test_dev_can_finish_after_seven_model_calls(graph_factory, monkeypatch, async_run):
+    monkeypatch.setattr(agent_module.settings, "IS_DEV", True)
+    graph, model = graph_factory([
+        *[tool_call(call_id=str(i)) for i in range(6)], AIMessage(content="Done"),
+    ])
+    payload = {"messages": [("user", "Calculate")]}
+    result = asyncio.run(graph.ainvoke(payload)) if async_run else graph.invoke(payload)
+    assert result["model_call_count"] == len(model._inputs) == 7
+    assert result["messages"][-1].content == "Done"
+
+
 @pytest.mark.parametrize("checkpointed", [False, True])
 def test_counter_resets_and_history_is_not_duplicated(graph_factory, checkpointed):
     graph, _ = graph_factory([AIMessage(content="First"), AIMessage(content="Second")],

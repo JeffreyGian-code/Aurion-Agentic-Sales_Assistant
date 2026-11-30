@@ -1,7 +1,7 @@
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { WifiOff, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { API_URL } from './api/client'
+import { API_URL, budgetExhausted } from './api/client'
 import { ChatHeader } from './components/ChatHeader'
 import { Composer } from './components/Composer'
 import { MessageList } from './components/MessageList'
@@ -132,7 +132,7 @@ export default function App() {
                 conversation={active}
                 pending={pending}
                 cooldown={chat.cooldown}
-                budgetExhausted={chat.usage.calls >= chat.usage.limit}
+                budgetExhausted={budgetExhausted(chat.usage)}
                 onRetry={chat.retry}
               />
             ) : (
@@ -154,7 +154,7 @@ export default function App() {
             onStop={stop}
             pending={!!pending}
             cooldown={chat.cooldown}
-            budgetExhausted={chat.usage.calls >= chat.usage.limit}
+            budgetExhausted={budgetExhausted(chat.usage)}
             budgetResetsAt={chat.usage.resets_at}
             inputRef={inputRef}
           />

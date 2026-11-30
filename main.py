@@ -1,3 +1,4 @@
+from app import config as _config  # Validate mode before starting the CLI.
 from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededError
 from app.api.schemas import ChatRequest
 from pydantic import ValidationError

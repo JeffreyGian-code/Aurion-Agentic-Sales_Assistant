@@ -1,4 +1,4 @@
-from dotenv import load_dotenv
+from app import config as settings
 from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededError
 from langchain_core.messages import SystemMessage
 from langchain_core.runnables import RunnableConfig, RunnableLambda
@@ -8,7 +8,6 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from app.tools.agent_tools import AgentTools
 from app.prompts.prompt_loader import load_prompt
 
-load_dotenv()
 agent_tools = AgentTools()
 system_prompt = load_prompt("vehicle_assistant.md")
 MODEL_CALL_LIMIT = 5
@@ -35,7 +34,7 @@ def build_agent(checkpointer=None):
 
     def model_input(state: VehicleAssistantState):
         count = state["model_call_count"]
-        if count >= MODEL_CALL_LIMIT:
+        if not settings.IS_DEV and count >= MODEL_CALL_LIMIT:
             raise ModelCallLimitExceededError(
                 thread_count=count,
                 run_count=count,
