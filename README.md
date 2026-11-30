@@ -9,7 +9,7 @@ User -> LangChain agent -> SearchRequest -> search_vehicles tool
      -> VehicleService -> PostgresVehicleRepository -> PostgreSQL -> list[Vehicle]
 ```
 
-`Vehicle` represents a row stored in the database. `SearchRequest` represents
+`Vehicle` represents a row in the application's catalogue view. `SearchRequest` represents
 the optional filters produced by the LLM. PostgreSQL is reached only through
 `VehicleService` and its repository; the tool never constructs SQL itself.
 
@@ -64,7 +64,8 @@ screenshot, or commit.
 ## 3. Start PostgreSQL
 
 ```powershell
-docker compose up -d
+docker compose up -d --wait
+python -m alembic upgrade head
 ```
 
 `docker-compose.yml` starts PostgreSQL 18 as `vehicle-pg`, using the
@@ -78,12 +79,19 @@ repository's initialization files in order:
 2. `database/seed.sql` loads the original 200 `vehicles` and 200 `vehicles_backup`
    rows, including the separate `variant` field and identity sequence state.
 
+Alembic then imports the complete Aurio v2 dataset: 681 vehicle listings,
+87 models, 158 powertrains, 68,100 feature records, 12 regions, and 8,172
+regional prices. All six tables and their relationships are retained in the
+`aurio` schema. The application reads its existing six fields through the
+`public.vehicles` compatibility view; the original table is preserved as
+`public.vehicles_legacy`. See [migration and rollback details](docs/aurio-migration.md).
+
 No external backup file or local PostgreSQL installation is needed. Everyone
-cloning this revision starts with the same catalogue. Each machine keeps its
+cloning this revision starts with the same catalogue after migration. Each machine keeps its
 own independent database; later edits are not synchronized between machines.
 Existing volumes are preserved and are not seeded again on restart.
 
-Verify the initialized data (expect 200):
+Verify the migrated data (expect 681):
 
 ```powershell
 docker compose exec postgres psql -U vehicle_app -d vehicle_agent -c "SELECT COUNT(*) FROM vehicles;"
@@ -122,9 +130,14 @@ Type `exit` to quit.
 The database volume survives restarts. Do not use `docker compose down -v` unless
 you intend to delete its data. Database initialization credentials only apply
 when the volume is first created. The SQL files in `database/` contain the
-original catalogue and run automatically only for a fresh volume.
+original catalogue and run automatically only for a fresh volume. Run
+`python -m alembic upgrade head` for both existing and fresh databases;
+`run.bat` does this automatically before starting the API.
 
 ## Running tests
+
+Use a separate PostgreSQL test database with `DATABASE_URL` pointing to it.
+Run `python -m alembic upgrade head` there before the backend suite.
 
 ```powershell
 python -m pytest
