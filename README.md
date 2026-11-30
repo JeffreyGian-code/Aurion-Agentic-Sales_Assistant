@@ -27,10 +27,11 @@ From the project directory:
 py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-pip install "psycopg[binary]==3.3.5"
 ```
 
-`psycopg[binary]` bundles the PostgreSQL client library (`libpq`), so nothing
+The requirements include Alembic for database migrations and
+`psycopg[binary]==3.3.5` for PostgreSQL access. Installing `requirements.txt`
+installs both. `psycopg[binary]` bundles the PostgreSQL client library (`libpq`), so nothing
 else has to be installed on the machine.
 
 ## 2. Configure secrets
