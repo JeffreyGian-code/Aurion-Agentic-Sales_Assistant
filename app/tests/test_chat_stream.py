@@ -220,9 +220,10 @@ def test_stream_and_legacy_share_rate_limit():
     assert client.post("/api/chat/stream", json={"message": "Hi"}).status_code == 429
 
 
-def test_real_langchain_agent_stream():
-    # Exercise the installed create_agent event protocol without API keys or a DB.
-    from langchain.agents import create_agent
+def test_real_langgraph_agent_stream(monkeypatch):
+    # Exercise the production graph event protocol without network calls.
+    from app.agents import agent as agent_module
+    from langchain_core.tools import StructuredTool
     from langchain_core.language_models.chat_models import BaseChatModel
     from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
     from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
@@ -254,7 +255,10 @@ def test_real_langchain_agent_stream():
         """Search vehicle inventory."""
         return "One matching vehicle"
 
-    agent = create_agent(LocalModel(), tools=[search_vehicles])
+    monkeypatch.setattr(agent_module, "model", LocalModel())
+    monkeypatch.setattr(agent_module.agent_tools, "get_tools",
+                        lambda: [StructuredTool.from_function(search_vehicles)])
+    agent = agent_module.build_agent()
     app.dependency_overrides[get_agent] = lambda: agent
     events = frames(TestClient(app).post("/api/chat/stream", json={"message": "cars"}))
     assert events[-1][0] == "completed"

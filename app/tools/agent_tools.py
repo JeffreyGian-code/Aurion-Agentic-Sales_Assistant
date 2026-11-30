@@ -2,7 +2,6 @@ from langchain_core.tools import StructuredTool
 
 from app.models.emi import EMIRequest
 from app.models.SearchRequest import SearchRequest
-from app.models.vehicle import Vehicle
 from app.repositories.postgres_vehicle_repository import (
     PostgresVehicleRepository,
 )
@@ -25,11 +24,11 @@ class AgentTools:
     def search_vehicles(
         self,
         request: SearchRequest,
-    ) -> list[Vehicle]:
+    ) -> list[dict[str, object]]:
         """Search vehicles using the provided search criteria."""
 
         try:
-            return self.vehicle_service.search(
+            vehicles = self.vehicle_service.search(
                 brand=request.brand,
                 model=request.model,
                 variant=request.variant,
@@ -40,11 +39,14 @@ class AgentTools:
             )
         except SQLAlchemyError as exc:
             raise ToolException("Inventory is temporarily unavailable.") from exc
+        # StructuredTool can encode dictionaries as JSON; Pydantic objects
+        # otherwise become Python repr strings that the dashboard cannot read.
+        return [vehicle.model_dump(mode="json") for vehicle in vehicles]
 
     def get_vehicle_details(
         self,
         vehicle_id: VehicleId,
-    ):
+    ) -> dict[str, object] | str:
         """Get detailed information about a vehicle using its ID."""
 
         try:
@@ -55,7 +57,7 @@ class AgentTools:
         if vehicle is None:
             return "Vehicle not found."
 
-        return vehicle
+        return vehicle.model_dump(mode="json")
 
     def calculate_emi(
         self,

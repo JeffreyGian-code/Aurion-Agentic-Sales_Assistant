@@ -7,7 +7,6 @@ import re
 from time import perf_counter, sleep
 from uuid import uuid4
 
-from langchain.agents import create_agent
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from langchain_core.outputs import ChatGenerationChunk
@@ -286,8 +285,8 @@ def test_live_agent(case_name, catalogue, monkeypatch, request, openrouter_sessi
         ])
 
 
-def test_eval_harness_checks_tools_and_reply(catalogue):
-    from app.tools.agent_tools import AgentTools
+def test_eval_harness_checks_tools_and_reply(catalogue, monkeypatch):
+    from app.agents import agent as agent_module
 
     class ScriptedModel(FakeMessagesListChatModel):
         def bind_tools(self, tools, **kwargs):
@@ -317,13 +316,12 @@ def test_eval_harness_checks_tools_and_reply(catalogue):
         ("Amaze S (ID 3): ₹8 lakh. City VX (ID 1): ₹9,50,000. Indicative prices.", True),
         ("Amaze S (ID 3): ₹8 lakh. City ZX (ID 2): ₹9,50,000.", False),
     ]:
-        graph = create_agent(
+        monkeypatch.setattr(agent_module, "model",
             ScriptedModel(responses=[call, AIMessage(content=reply, usage_metadata={
                 "input_tokens": 160, "output_tokens": 40, "total_tokens": 200,
             })]),
-            tools=AgentTools().get_tools(),
-            checkpointer=InMemorySaver(),
         )
+        graph = agent_module.build_agent(checkpointer=InMemorySaver())
         if should_pass:
             properties = []
             run_case(graph, evaluation_cases["strict-budget"], properties)
