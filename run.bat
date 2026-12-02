@@ -81,6 +81,9 @@ docker compose up -d --wait || (
 )
 
 rem ---- API -----------------------------------------------------------------------
+echo Applying database migrations...
+".venv\Scripts\python.exe" -m alembic upgrade head || goto :fail
+
 curl -sf "%API_URL%/api/health" >nul 2>&1 && (
     echo [4/5] API already running at %API_URL%.
 ) || (

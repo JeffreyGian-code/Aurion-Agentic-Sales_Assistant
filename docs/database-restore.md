@@ -1,5 +1,13 @@
 # Shared catalogue setup
 
+The current application uses Aurio v2 (681 listings), imported with
+`python -m alembic upgrade head` after PostgreSQL starts. `run.bat` runs this
+automatically. See [the migration guide](aurio-migration.md) for the full table
+mapping and rollback. The original catalogue described below is retained in
+`public.vehicles_legacy`; `public.vehicles` is now the application compatibility
+view over the six tables in `aurio`. Counts and sample IDs below describe the
+original catalogue before Alembic runs.
+
 The repository includes everything needed to initialize PostgreSQL 18 with
 the original Aurion database. No local PostgreSQL installation or external
 Aurion_Data.sql backup is required.

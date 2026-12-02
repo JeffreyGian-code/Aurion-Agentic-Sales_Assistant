@@ -11,9 +11,7 @@ from contextlib import closing
 from pathlib import Path
 
 from fastapi import HTTPException
-from dotenv import load_dotenv
-
-load_dotenv()
+from app import config as settings
 
 CALL_LIMIT = 7
 TURN_TIMEOUT_SECONDS = 100
@@ -41,7 +39,7 @@ def budget(db, session_id, consume, reset_context):
     if resets_at <= now:
         calls, resets_at = 0, now + WINDOW_SECONDS
     if consume:
-        if calls >= CALL_LIMIT:
+        if not settings.IS_DEV and calls >= CALL_LIMIT:
             raise HTTPException(
                 status_code=429,
                 headers={"X-Error-Code": "session-limit", "Retry-After": str(max(1, math.ceil(resets_at-now)))},
@@ -51,7 +49,7 @@ def budget(db, session_id, consume, reset_context):
             thread_id = str(uuid.uuid4())
         calls += 1
         db.execute("INSERT OR REPLACE INTO chat_usage VALUES (?, ?, ?, ?)", (session_id, calls, resets_at, thread_id))
-    return {"calls": calls, "limit": CALL_LIMIT, "resets_at": resets_at if calls else None, "thread_id": thread_id}
+    return {"calls": calls, "limit": None if settings.IS_DEV else CALL_LIMIT, "resets_at": resets_at if calls else None, "thread_id": thread_id}
 
 def session_usage(session_id, *, consume=False, reset_context=False):
     with closing(connect()) as db, db:

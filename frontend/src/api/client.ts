@@ -159,15 +159,20 @@ export interface ServiceCheck {
 
 export interface ChatUsage {
   calls: number
-  limit: number
+  limit: number | null
   resets_at: number | null
 }
 
 export function validUsage(value: unknown): value is ChatUsage {
   if (!value || typeof value !== 'object') return false
   const u = value as ChatUsage
-  return Number.isInteger(u.calls) && Number.isInteger(u.limit) && u.limit > 0 && u.calls >= 0 && u.calls <= u.limit &&
+  return Number.isInteger(u.calls) && (u.limit === null || Number.isInteger(u.limit) && u.limit > 0) && u.calls >= 0 &&
     (u.calls === 0 ? u.resets_at === null : Number.isFinite(u.resets_at))
+}
+
+export function budgetExhausted(usage: ChatUsage): boolean {
+  return usage.limit !== null && usage.calls >= usage.limit &&
+    (usage.resets_at === null || usage.resets_at * 1000 > Date.now())
 }
 
 export async function getChatUsage(sessionId: string): Promise<ChatUsage> {

@@ -8,6 +8,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+.verification/
 .chat-usage.sqlite3*
 
 .vscode/
@@ -18,3 +19,4 @@ test2.py
 app/tools/search_vehicle.py
 app/tools/finance_tool.py
 requirement.txt
+AGENTS.md

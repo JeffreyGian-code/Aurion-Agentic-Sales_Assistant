@@ -35,7 +35,7 @@ flowchart TD
     end
 
     subgraph AgentLayer["AI agent (app/agents/agent.py)"]
-        Agent["LangChain agent<br/>+ system prompt<br/>+ call-limit middleware<br/>+ in-memory chat history"]
+        Agent["LangGraph StateGraph<br/>+ system prompt<br/>+ per-turn call guard"]
         LLM["LLM via OpenRouter"]
         Tools["Agent tools<br/>search_vehicles<br/>get_vehicle_details<br/>calculate_emi"]
     end
@@ -77,7 +77,7 @@ which keeps the code easy to test and change.
 | Layer | Folder / file | Responsibility |
 |-------|---------------|----------------|
 | Entry points | `main.py`, `app/api/` | Accept user input (terminal or HTTP), return the answer |
-| Agent | `app/agents/agent.py` | Talk to the LLM, keep chat memory, decide which tool to run |
+| Agent | `app/agents/agent.py` | Run the model/tool loop over conversation messages and enforce the model-call limit |
 | Prompt | `app/prompts/vehicle_assistant.md` | Instructions for the LLM (tone, INR, lakh conversion, tool usage) |
 | Tools | `app/tools/agent_tools.py` | Thin wrappers the LLM can call; they forward to services |
 | Services | `app/services/` | Business logic: vehicle search, EMI calculation |
@@ -87,9 +87,9 @@ which keeps the code easy to test and change.
 
 ### Entry points
 
-- **`main.py`** reads input in a loop, streams the agent's response and prints
-  the final message. It uses a fixed conversation id, so memory persists for
-  the whole terminal session.
+- **`main.py`** reads input in a loop, invokes the graph and prints the final
+  message. It keeps successful conversation history in a local list for the
+  terminal session.
 - **`app/api/main.py`** builds the FastAPI app with `create_app()`: it adds
   CORS (allowed origins from `CORS_ORIGINS`), registers the rate limiter and
   mounts four routers under `/api`.
@@ -99,20 +99,22 @@ which keeps the code easy to test and change.
 
 ### The agent
 
-The agent is created once with LangChain's `create_agent` and has four parts:
+The agent is an explicit LangGraph `StateGraph` with four parts. See
+[LangGraph architecture](langgraph-architecture.md) for the node flow and
+request lifecycle.
 
 1. **Model**: an LLM reached through OpenRouter (`ChatOpenRouter`,
-   `temperature=0` for consistent answers).
+   `temperature=0.3`).
 2. **System prompt**: loaded from `vehicle_assistant.md`.
 3. **Tools**: the three functions the LLM is allowed to call.
-4. **Middleware and memory**:
-   - `ModelCallLimitMiddleware` caps LLM calls per run and per conversation
-     (`run_limit=5`, `thread_limit=5`). When the cap is reached the agent
-     raises an error, which callers turn into a friendly message (CLI) or an
-     HTTP 429 (API).
-   - `InMemorySaver` stores chat history per `thread_id`, so follow-up
-     questions keep their context. History lives in RAM and is lost on
-     restart.
+4. **State and call guard**:
+   - `MessagesState` carries messages and tool results; `model_call_count`
+     resets at turn entry. The model node allows five calls and raises the
+     existing limit error before a sixth. Callers show a friendly CLI message
+     or return HTTP 429.
+   - The API loads committed history from SQLite and saves it after success.
+     Production graph checkpointing is disabled. Explicit callers can pass
+     a checkpointer to `build_agent(checkpointer=None)`.
 
 ### Tools, services and repository
 
@@ -202,8 +204,8 @@ can return 503. After streaming begins, failures arrive as terminal error events
 
 | Endpoint | Calls | Notes |
 |----------|-------|-------|
-| `POST /api/chat` | LangChain agent | Rate limited per IP (`RATE_LIMIT_CHAT`, default `10/minute;100/day`) |
-| `POST /api/chat/stream` | LangChain agent | Streams progress, text and a terminal outcome |
+| `POST /api/chat` | LangGraph agent | Rate limited per IP (`RATE_LIMIT_CHAT`, default `10/minute;100/day`) |
+| `POST /api/chat/stream` | LangGraph agent | Streams progress, text and a terminal outcome |
 | `GET /api/chat/usage/{session_id}` | SQLite | Requires the ownership cookie |
 | `GET /api/ready` | Agent configuration, inventory, provider and SQLite | Returns 503 when unavailable |
 | `GET /api/health` | none | Liveness check, not rate limited |

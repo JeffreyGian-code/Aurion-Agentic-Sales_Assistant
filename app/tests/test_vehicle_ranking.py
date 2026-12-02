@@ -80,7 +80,7 @@ def test_structured_tool_passes_range_and_order(catalogue):
         "brand": "Alpha", "model": "One", "min_price": 200,
         "max_price": 300, "sort_order": "price_desc",
     }})
-    assert [v.id for v in results] == [3, 2]
+    assert [v["id"] for v in results] == [3, 2]
     assert SearchRequest().sort_order == "price_asc"
 
 

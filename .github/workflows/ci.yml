@@ -58,6 +58,7 @@ jobs:
         run: |
           docker exec --interactive "${{ job.services.postgres.id }}" psql -U vehicle_ci -d vehicle_ci --set ON_ERROR_STOP=1 < database/schema.sql
           docker exec --interactive "${{ job.services.postgres.id }}" psql -U vehicle_ci -d vehicle_ci --set ON_ERROR_STOP=1 < database/seed.sql
+          python -m alembic upgrade head
 
       - name: Run tests
         run: python -m pytest
